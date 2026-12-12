@@ -1,6 +1,7 @@
 "use client";
 
 import useSWR from "swr";
+import { isOnOrAfterStudentCutoff, studentHistoryCutoffLabel, useStudentHistoryCutoff } from "@/hooks/useStudentHistoryCutoff";
 import { studentApi } from "@/lib/api";
 import type { CreditLot } from "@/types";
 import ErrorBox from "@/components/ErrorBox";
@@ -26,6 +27,9 @@ function ProgressBar({ used, total }: { used: number; total: number }) {
 
 export default function CreditsPage() {
   const { data: credits, isLoading, error, mutate } = useSWR("/me/credits", studentApi.myCredits);
+  const cutoffActive = useStudentHistoryCutoff();
+  const lots = credits?.lots ?? [];
+  const visibleLots = cutoffActive ? lots.filter((lot) => isOnOrAfterStudentCutoff(lot.activated_at)) : lots;
 
   return (
     <div className="max-w-2xl">
@@ -53,20 +57,20 @@ export default function CreditsPage() {
             </div>
             <div className="text-right">
               <div className="text-2xl font-semibold" style={{ color: "var(--cream)" }}>
-                {credits.lots.filter((l) => l.status === "active").length}
+                {visibleLots.filter((lot) => lot.status === "active").length}
               </div>
               <div className="text-xs mt-0.5" style={{ color: "var(--warm-gray-light)", opacity: 0.8 }}>gói đang hoạt động</div>
             </div>
           </div>
 
           {/* Lots */}
-          {credits.lots.length === 0 ? (
+          {visibleLots.length === 0 ? (
             <div className="rounded-2xl border py-14 text-center text-sm" style={{ borderColor: "var(--sand)", background: "var(--white)", color: "var(--warm-gray)" }}>
-              Chưa có gói tập nào
+              {cutoffActive ? `Chưa có gói từ ${studentHistoryCutoffLabel}` : "Chưa có gói tập nào"}
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              {credits.lots.map((lot: CreditLot) => {
+              {visibleLots.map((lot: CreditLot) => {
                 const s = LOT_STATUS[lot.status] ?? { label: lot.status, bg: "var(--cream-dark)", color: "var(--charcoal)" };
                 const used = lot.sessions_total - lot.sessions_remaining;
                 return (
