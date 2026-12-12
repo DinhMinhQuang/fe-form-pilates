@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
+import { isOnOrAfterStudentCutoff, studentHistoryCutoffLabel, useStudentHistoryCutoff } from "@/hooks/useStudentHistoryCutoff";
 import { studentApi } from "@/lib/api";
 import type { Booking } from "@/types";
 import ErrorBox from "@/components/ErrorBox";
@@ -16,6 +17,7 @@ const STATUS: Record<string, { label: string; dot: string }> = {
 
 export default function BookingsPage() {
   const { data: bookings, isLoading, error, mutate } = useSWR("/me/bookings", () => studentApi.myBookings());
+  const cutoffActive = useStudentHistoryCutoff();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<Error | null>(null);
 
@@ -32,8 +34,10 @@ export default function BookingsPage() {
     }
   }
 
-  const upcoming = bookings?.filter((b) => b.status === "booked") ?? [];
-  const past = bookings?.filter((b) => b.status !== "booked") ?? [];
+  const allBookings = bookings ?? [];
+  const visibleBookings = cutoffActive ? allBookings.filter((booking) => isOnOrAfterStudentCutoff(booking.session_start_at)) : allBookings;
+  const upcoming = visibleBookings.filter((booking) => booking.status === "booked");
+  const past = visibleBookings.filter((booking) => booking.status !== "booked");
 
   return (
     <div className="max-w-2xl">
@@ -49,9 +53,9 @@ export default function BookingsPage() {
         <div className="flex flex-col gap-3">
           {[1, 2, 3].map((i) => <div key={i} className="h-20 rounded-2xl animate-pulse" style={{ background: "var(--cream-dark)" }} />)}
         </div>
-      ) : !bookings?.length ? (
+      ) : visibleBookings.length === 0 ? (
         <div className="rounded-2xl border py-16 text-center text-sm" style={{ borderColor: "var(--sand)", background: "var(--white)", color: "var(--warm-gray)" }}>
-          Chưa có đặt chỗ nào
+          {cutoffActive ? `Chưa có buổi nào từ ${studentHistoryCutoffLabel}` : "Chưa có đặt chỗ nào"}
         </div>
       ) : (
         <div className="flex flex-col gap-8">
